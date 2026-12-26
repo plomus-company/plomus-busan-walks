@@ -1,0 +1,49 @@
+{
+  "slug":"busan",
+  "name":"부산",
+  "en":"BUSAN",
+  "tag":"자갈치의 아침부터 광안리의 밤까지",
+  "places":[
+    {
+      "name":"자갈치시장",
+      "en":"Jagalchi Market",
+      "theme":"city",
+      "model":"market",
+      "time":"morning",
+      "item":"문어 자석",
+      "fact":"자갈치시장 골목에는 파라솔 아래로 생선과 조개, 문어가 든 대야가 줄지어 있어요.",
+      "question":"자갈치시장에서 상인들이 주로 파는 것은 무엇일까요?",
+      "answers":["약초","수산물","옷감"],
+      "correct":1
+    },
+    {
+      "name":"태종대",
+      "en":"Taejongdae",
+      "theme":"island",
+      "model":"lighthouse",
+      "time":"dusk",
+      "item":"등대 엽서",
+      "fact":"태종대 전망대 옆 계단을 따라 내려가면 신선바위 위로 영도등대가 보여요.",
+      "question":"태종대에서 신선바위 위에 서 있는 등대는 어디일까요?",
+      "answers":["간절곶등대","호미곶등대","영도등대"],
+      "correct":2
+    },
+    {
+      "name":"광안리해수욕장",
+      "en":"Gwangalli Beach",
+      "theme":"beach",
+      "model":"bridge",
+      "time":"night",
+      "item":"조개 목걸이",
+      "fact":"밤이 되면 광안리 앞바다에 광안대교의 불빛이 물결을 따라 길게 번져요.",
+      "question":"광안리 모래사장에서 보이는 야경의 주인공은 어떤 다리일까요?",
+      "answers":["광안대교","부산항대교","영도대교"],
+      "correct":0
+    }
+  ],
+  "sources":[
+    "https://www.visitbusan.net/kr/index.do?menuCd=DOM_000000201001001000&uc_seq=412",
+    "https://visitbusan.net/index.do?menuCd=DOM_000000201001001000&uc_seq=258",
+    "https://www.visitbusan.net/archive/dataSearch/view.nm?dataSid=METADATA009493"
+  ]
+}
