@@ -130,6 +130,7 @@ function riverSurface(){
 }
 // A lofted stone walkway or elevated waterside timber boardwalk.
 function hikingPath(){
+ const market=site.model==='market'
  const wood=waterway,tiles=wood?2:valley?5:6,course=wood?.34:.74,rows=Math.ceil((trailLength+18)/course)
  const P=[],C=[],I=[],shade=new T.Color()
  function strip(x1,x2,z0,z1,color,lum){
@@ -147,11 +148,16 @@ function hikingPath(){
   for(let k=0;k<tiles;k++){
    const a=6.8/tiles
    const tint=wood?pick([0xa27a58,0x976e52,0xb18a66,0xb0865e]):valley?pick([0xaa9881,0xb09b7f,0xb5a388]):pick([0xb7b1a6,0xbab4ad,0xb1aba0])
-   const gap=valley&&!wood?0:wood?.009:.012
-   strip(-3.4+k*a+gap,-3.4+(k+1)*a-gap,z,z+course-gap,tint,.88+R()*.08)
+   const gap=market||valley&&!wood?0:wood?.009:.012
+   strip(-3.4+k*a+gap,-3.4+(k+1)*a-gap,z,z+course-gap,market?0x505457:tint,.88+R()*.08)
   }
  }
- sc.userData.pathLight25=facets(P,C,I,false,wood?2:valley?12:10)
+ sc.userData.pathLight25=facets(P,C,I,false,wood?2:valley?12:market?19:10)
+ if(market){
+  // Reuse the fine plaster texture as aggregate, projected onto the road.
+  planarUV(sc.userData.pathLight25.geometry,0,1.13)
+  sc.userData.pathLight25.material.roughness=.53
+ }
  if(!wood&&site.model!=='market'){
   for(let i=0;i<195;i++){
    const z=14+R()*46,x=(i%2?1:-1)*(3.32-2.55*R()**3),l=.027+R()*.057
@@ -302,92 +308,218 @@ function highRises(z,hScale){
   for(let q=-2;q<=2;q++)box(0x475465,x+q+.5,y/2,zz+2.83,.11,y,.08)
  }
 }
-// A striped parasol and a shallow tray at alternating stalls. Keep the
-// walking corridor and the entrances to the two side platforms clear.
-function stallH2(side,x,z,n){
+// Jagalchi. Reflected canvas colours are baked into uneven patches on
+// the road. Reuse the same geometry in the software and WebGL renderers.
+function waterSpotsW8(spots){
+ const P=[],I=[],C=[],tint=new T.Color()
+ for(const [x,z,cap,phase] of spots){
+  for(let j=0;j<4;j++){
+   const at=P.length/3,angle=phase*7+j*2.31
+   const r=[.74,.4,.19,.11][j]*(1+.17*Math.cos(phase))
+   const u=x+(j?.65*Math.cos(angle):0),v=z+(j?1.1*Math.sin(angle):0)
+   const y=heightAt(v)+.0045+.001*j
+   const point=(a,b,shade)=>{
+    P.push(u+a*r,y,v+b*r)
+    C.push(shade*tint.r,shade*tint.g,shade*tint.b)
+   }
+   tint.set(0x6a7a85).lerp(new T.Color(cap),.109)
+   point(0,0,.76)
+   for(let k=0;k<12;k++){
+    const a=k*pi/6,d=.72+.19*Math.sin(5*a+angle)+.11*Math.cos(2*a-angle)
+    tint.set(0x3f4749)
+    point(d*(.72*Math.sin(a)+.18*Math.cos(a)),d*1.69*Math.cos(a),.8)
+    // CPU shading samples the hub, WebGL blends into the dark rim.
+    I.push(at,at+1+k,at+1+(k+1)%12)
+   }
+   if(j>0)continue
+   // Thin highlights lift the wet surface without animating or polling.
+   for(let t=0;t<5;t++){
+    const p=P.length/3,a=u+.16*Math.cos(t*5.23+angle),b=v+.104*t-.18
+    P.push(a-.104,y+.004,b,a+.17,y+.004,b+.042,a-.016,y+.004,b-.029)
+    tint.set(t%2?cap:0xc5d5d5).multiplyScalar(.67)
+    for(let l=0;l<3;l++)C.push(tint.r,tint.g,tint.b)
+    I.push(p,p+1,p+2)
+   }
+  }
+ }
+ facets(P,C,I)
+}
+// Silver flanks, dark backs and forked tails are one indexed mesh across all trays.
+function catchW8({P,C,I},x,y,z,side,j){
+ const tint=new T.Color()
+ function vertex(dx,dy,dz,c){
+  tint.set(c)
+  P.push(x+dx*side,y+dy,z+dz+.26*dx*j)
+  C.push(tint.r,tint.g,tint.b)
+ }
+ const first=P.length/3
+ const colors=[0x395b75,0x799fac,0xc0d9de,0xe1eded,0x91b6c5,0x568896]
+ for(const [dx,r] of [[-.414,.018],[-.235,.12],[.02,.126],[.274,.035]]){
+  for(let k=0;k<6;k++){
+   const a=k*pi/3
+   vertex(dx,.95*r*Math.sin(a),r*Math.cos(a),colors[k])
+  }
+ }
+ for(let l=0;l<3;l++)for(let k=0;k<6;k++){
+  const i=first+6*l+k,q=first+6*l+(k+1)%6
+  I.push(i,q,i+6,q,q+6,i+6)
+ }
+ for(const s of [-1,1]){
+  const k=P.length/3
+  vertex(.226,.013,0,0x34546c)
+  vertex(.449,.022,s*.151,0x507591)
+  vertex(.376,.034,0,0x7c98a7)
+  I.push(k,k+1,k+2)
+  if(s<0)continue
+  vertex(-.14,.088,-.039,0x3f7189)
+  vertex(-.09,.104,.044,0x456d84)
+  vertex(.066,.132,.08,0x89a4b3)
+  I.push(k+3,k+4,k+5)
+ }
+ ball(0x20333d,x-.306*side,y+.074,z-.08*j+.024,.029,.026,.029)
+}
+// Preserve the 2.94 m half-width of the playable corridor and both decks.
+function stallH2(side,x,z,n,h,canvas,spots,seafood){
  const u=x-1.07*side
- if(n%2===0){
-  const cap=[0xbd502f,0xd4a344,0x31857c,0xd2603c][(n/2+(side>0?1:0))%4]
-  const P=[],I=[],C=[],color=new T.Color()
+ if((n+(side<0?1:0))%2===0){
+  const cap=[0xce4629,0x25978b,0xe6ad35,0xd35f4d,0x4b99ab,0x82a835][Math.floor(n/2)%6]
+  const P=canvas.P,I=canvas.I,C=canvas.C,color=new T.Color()
+  const offset=.24*Math.sin(n*9.8+side)
+  const pole=u-side*.36,dz=z+.061*Math.sin(4*n)
+  if(z>11)spots.push([1.64*side,z+1.83,cap,n])
   for(let k=0;k<12;k++){
    const id=P.length/3
    color.set(k%2?cap:0xf4ddaa)
-   for(const [r,h] of [[.001,3.38],[1.19,2.99],[1.64,2.73],[1.64,2.57]]){
+   for(const [r,h] of [[.001,3.16],[.99,2.94],[1.64,2.54],[1.64,2.35]]){
     for(let m=0;m<=1;m++){
      const a=pi*(k+m)/6
-     P.push(u+Math.cos(a)*r,h,z+Math.sin(a)*r)
-     const l=h<2.6?.66:1
+     P.push(pole+Math.cos(a)*r,h+offset+.09*side*r*Math.cos(a),dz+Math.sin(a)*r)
+     const l=h<2.4?.72:1
      C.push(l*color.r,l*color.g,l*color.b)
     }
    }
    for(let j=id;j<id+6;j+=2)I.push(j,j+2,j+1,j+2,j+3,j+1)
   }
-  facets(P,C,I).castShadow=true
-  cyl(0x615645,u,1.72,z,.044,3.43,1,6)
+  cyl(0x655344,pole,(3.2+offset+h)*.5,dz,.033,3.2+offset-h,1,6)
  }
  for(const f of [-1,1]){
   const v=z+f*1.03,kind=(n+(f>0?1:0)+(side>0?1:0))%3
-  const rim=[0x168887,0x236387,0xcf6735][kind]
-  box(rim,u,1.11,v,1.09,.18,1.79)
-  box(kind===0?0xd0e7eb:0x8aa7a6,u,1.206,v,.97,.056,1.68)
+  const depth=[.18,.24,.31][kind],dh=h+depth-1.2
+  const rim=[0x1eaca8,0x327897,0xcb5834][kind]
+  box(rim,u,h+depth*.5,v,1.09,depth,1.79)
+  box(kind===0?0xd0e7eb:0x8aa7a6,u,1.206+dh,v,.97,.056,1.68)
   for(const a of [-1,1]){
-   box(rim,u+.52*a,1.21,v,.062,.132,1.81)
-   box(rim,u,1.21,v+.87*a,1.02,.132,.051)
+   box(rim,u+.52*a,1.21+dh,v,.062,.132,1.81)
+   box(rim,u,1.21+dh,v+.87*a,1.02,.132,.051)
   }
   if(kind===0){
    for(let j=-1;j<=1;j++){
-    ball(0x8aabb7,u,1.295,v+.5*j,.36,.093,.119)
-    box(0x415963,u-.342*side,1.29,v+.5*j,.143,.09,.17,null,false,0,.72)
-    ball(0x28424a,u+.21*side,1.374,v+.5*j,.038,.034,.037)
+    // Uneven slivers of ice nested between silver fish.
+    box(j%2?0xd0e5e6:0xf7fbff,u+.16*side,1.267+dh,v+.48*j+.196,.19,.091,.083,null,false,.2,j*.72,.18)
+    catchW8(seafood,u,1.328+dh,v+.5*j,side,j)
    }
   }else if(kind===1){
-   for(let j=0;j<8;j++)ball(j%3?0x997861:0xbfa98f,u+Math.sin(j*2.5)*.29,1.31,v-.69+.19*j,.146,.12,.161)
-  }else{
-   ball(0xaf6553,u,1.372,v,.28,.212,.38)
    for(let j=0;j<6;j++){
-    const t=j*pi/3
-    box(0x924737,u+.222*Math.sin(t),1.308,v+.392*Math.cos(t),.105,.124,.47,null,false,0,t)
+    const px=u+Math.sin(j*2.5)*.29,pz=v-.65+.26*j
+    ball(j%3?0x96745e:0xc3a589,px,1.31+dh,pz,.154,.122,.162)
+    if(j%2===0)box(0xe3cdb1,px,1.406+dh,pz,.192,.019,.032,null,false,0,Math.sin(j))
+   }
+  }else{
+   ball(0xb96a58,u+.04*side,1.394+dh,v,.243,.228,.283)
+   for(let r of [-1,1])ball(0x503230,u-.169*side,1.452+dh,v+r*.106,.034,.034,.038)
+   for(let j=0;j<8;j++){
+    const t=j*pi/4
+    const a=Math.sin(t),b=Math.cos(t)
+    // Each arm is a tapered curl on the tray. The contrasting tip suggests the underside.
+    const {P,C,I}=seafood,k=P.length/3
+    for(let m=0;m<5;m++){
+     const angle=t+.125*m*m,rad=.137+.077*m,dx=a*rad+.055*Math.sin(angle),dz=b*rad*1.31+.118*Math.cos(angle)
+     const w=.087-.016*m,base=1.305+dh+.098*(1-m*.25)**3
+     for(let sign of [-1,1]){
+      P.push(u+dx+sign*w*Math.cos(angle),base+sign*w*.53,v+dz-sign*w*Math.sin(angle))
+      C.push(m<4?.42:.77,m<4?.078:.35,m<4?.049:.24)
+     }
+     if(m>0){
+      const q=k+2*m
+      I.push(q-2,q-1,q,q-1,q,q+1)
+     }
+    }
    }
   }
  }
 }
 
 function marketRow(){
- const china=D.slug==='incheon',fish=D.slug==='busan'
+ const canvas={P:[],C:[],I:[]},spots=[],seafood={P:[],C:[],I:[]}
  for(let side of [-1,1])for(let n=0;n<13;n++){
-  const z=4.95*n-1,x=side*5.05,c=china?0xb53126:pick([0xb33328,0xb55e28,0x237265,0x2b516b])
+  const z=4.95*n-1,x=side*5.05,c=pick([0xb33328,0xb55e28,0x237265,0x2b516b])
   const brick=pick([0x97897a,0x897665,0xa38873,0x816a57])
-  box(brick,x+side*3.7,3.18,z,4.9,7.1,4.93)
-  if(gl){
-   box(0x454848,x+side*.855,3.53,z,.085,.118,4.94)
-   box(0x9b9684,x+side*.82,3.61,z,.12,.045,4.94)
-   box(0x6b6860,x+side*.93,2.89,z+2.35,.086,5.81,.084)
-  }
-  box(0x574538,x+side*1.26,3.38,z,.33,.19,4.96)
-  box(0x664837,x+1.1*side,5.97,z,.54,.121,4.9)
-  box(0x4b4e44,x+side,3.92,z,.38,.19,4.87)
-  for(let k of [-1.35,0,1.35]){
-   box(0x69584a,x+1.13*side,4.89,z+k,.17,.075,1.12)
-   for(let edge of [-1,1])box(0x3b3029,x+1.14*side,4.89,z+k+edge*.55,.16,1.95,.076)
-   box(night?0xf6b15e:0x3c5360,x+1.21*side,4.88,z+k,.12,1.84,1.06,null,night)
-   box(0x564539,x+1.1*side,4.88,z+k,.14,1.84,.073)
+  const short=side<0&&n%5!==2,height=short?3.83:5.98+.31*Math.sin(n*3.86+side)
+  box(short?brick:0xced0c2,x+side*3.7,height*.5-.15,z,4.9,height+.3,4.93)
+  box(0x394f50,x+side*1.21,height,z,.44,.17,4.95)
+  if(!short){
+   const wy=4.72+.14*Math.sin(n)
+   for(let k of [-1.19,1.19]){
+    box(0x35434b,x+1.17*side,wy,z+k,.15,1.4,1.81)
+    box(0x698594,x+1.05*side,wy,z+k,.125,1.23,1.65)
+    box(0xd1d6cf,x+.97*side,wy,z+k,.09,1.34,.072)
+   }
   }
   if(sc.userData.decks24.some(b=>b.side===side&&Math.abs(z-b.center)<.1))continue
-  box(0x4f392a,x-.27*side,.61,z,2.48,.82,4.24)
-  for(let k=-3;k<=3;k++)box(k%2&&!china?0xe1cfaa:c,x,3.19,z+k*.695,3.39,.139,.69,null,false,0,0,side*.181)
-  for(let k of [-1,1]){
-   cyl(0x584637,x-side*.95,1.67,z+k*2.17,.038,2.62,1,6)
-   for(let a=0;a<3;a++)box(0xa27551,x-1.532*side,.53+a*.185,z+k*1.06,.034,.146,2.04)
+  // Open fronts and overlapping shades, with no shop names or faces.
+  const high=3.11+.19*Math.sin(n*5.2+side),tilt=.12+.082*Math.sin(n+side)
+  const shade=[0xad4b2a,0x456353,0x31515e,0x345948,0x913a23][(n+1+side)%5]
+  box(0x302e2a,x+side*1.11,1.55,z,.26,2.94,4.39)
+  // Exposed metal shelving and plain tubs in the shade.
+  for(let j=0;j<2;j++){
+   const sy=1.46+j*.53,t=x+.48*side
+   box(0x767e7c,t,sy,z,1.04,.066,4.11)
+   for(let i=0;i<3;i++){
+    const tray=[0xbeb39d,0x2b716f,0x946554,0x477782][(n+j+i)%4]
+    const w=.52+.23*Math.sin(i+j+n),d=z-1.4+1.12*i+j*.37
+    box(tray,t,sy+.15,d,.75,.23,w+.35)
+   }
   }
-  stallH2(side,x,z,n)
+  box(shade,x,high,z,3.44,.085,4.91,null,false,0,0,side*tilt)
+  box(shade,x-side*1.67,high-1.67*tilt-.11,z,.085,.26,4.88)
+  box(0xdee2c9,x-side*1.72,high-1.67*tilt-.19,z,.02,.036,4.87)
+  for(let k of [-1,1])cyl(0x55493f,x-side*.89,1.66,z+k*2.17,.043,2.77,1,6)
+  const h=.89+.105*Math.sin(n*7.37+side),shift=.25*Math.sin(n*4.5+side)
+  const front=x+shift
+  box(0x4f392a,front-.27*side,(h+.29)/2,z,2.48,h-.29,4.24)
+  for(let k of [-1,1]){
+   box(k>0?c:0x426c69,front-1.54*side,h-.12,z+k*1.06,.074,.224,2.04)
+   box(0xa27551,front-1.53*side,h-.285,z+k*1.06,.042,.105,2.04)
+  }
+  stallH2(side,front,z,n,h,canvas,spots,seafood)
+  if(n<3)continue
+  // A bucket and a stack of vented crates in alternate gaps.
+  const a=side*3.57,v=z+2.44
+  if((n+side)%3){
+   const tubs=[0xce563d,0x16847a,0x45a5bf][n%3]
+   cyl(tubs,a,.52,v,.239,.46,1,10)
+   cyl(0x7dabb9,a,.769,v,.21,.01,1,10)
+   cyl(tubs,a,.74,v,.252,.056,1,10)
+  }else{
+   for(let j=0;j<2+(side>0?1:0);j++){
+    const k=side*(3.67+.09*Math.cos(5*j)),y=.446+j*.314
+    const tint=j%2?0xdf9130:0xe1d7ad
+    box(tint,k,y,v,.99,.31,.59)
+    box(0x3e3632,k-side*.499,y+.053,v,.02,.067,.26)
+    box(tint,k,y+.121,v,1.05,.06,.61)
+   }
+  }
  }
- for(let n=0;n<8;n++){
-  const z=n*7+3
+ facets(canvas.P,canvas.C,canvas.I).castShadow=true
+ facets(seafood.P,seafood.C,seafood.I).castShadow=true
+ waterSpotsW8(spots)
+ for(let n=0;n<4;n++){
+  const z=n*13+5
   box(0x25201c,0,4.4,z,14,.034,.033)
   for(let j=-3;j<=3;j++){
    const y=3.8+.047*j*j
    cyl(0x363333,j*1.09,(4.4+y)/2,z,.013,4.4-y,1,5)
-   ball(china?0xff4936:0xffce82,j*1.09,y,z,.136,.186,.136,null,true);canopy(j*1.09,y,z,.96,.96,5)
+   ball(0xffe8ad,j*1.09,y,z,.079,.108,.079,null,true)
   }
  }
  // The lane opens to the port beyond the last display.
@@ -812,6 +944,10 @@ function pathLight25(){
   const glow=Math.min(1,amber)*(night?.38:.19)
   const stone=capital6?.86:1
   const a=stone*(1-.18*border)
+  if(site.model==='market'){
+   const wet=.91+.071*mottled+.046*Math.sin(x*6.44+z*.79)
+   c.setXYZ(i,c.getX(i)*wet,c.getY(i)*wet,c.getZ(i)*wet)
+  }
   c.setXYZ(i,c.getX(i)*a*(1-shade)+glow,c.getY(i)*a*(1-.81*shade)+.49*glow,c.getZ(i)*(a+.038*border)*(1-.52*shade)+.125*glow)
  }
  // The software rasterizer samples the first vertex of each pair of triangles.

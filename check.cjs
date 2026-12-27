@@ -27,7 +27,23 @@ for(const site of [JSON.parse(fs.readFileSync('region.json'))]){
 
  assert(!sc.userData.guest)
  assert(sc.children.some(a=>a.userData.surface===(waterway?21:1)))
- assert(sc.children.some(a=>a.userData.surface===(waterway?2:valley?12:10)))
+ assert(sc.children.some(a=>a.userData.surface===(waterway?2:valley?12:p.model==='market'?19:10)))
+ if(p.model==='market'){
+  // Check the actual triangles at eye height, including static instanced stalls.
+  sc.updateMatrixWorld(true)
+  const solids=sc.children.filter(o=>o.isMesh&&o.visible)
+  function clearLine(from,to){
+   const d=to.clone().sub(from)
+   const ray=new T.Raycaster(from,d.clone().normalize(),0,d.length()-.01)
+   assert(!ray.intersectObjects(solids,false).length)
+  }
+  for(const token of coins)for(const side of [-2.9,0,2.9])for(const gap of [2,5,8.5]){
+   clearLine(new T.Vector3(side,1.91,token.position.z+gap),token.position)
+  }
+  for(const deck of sc.userData.decks24)for(const dz of [-1.54,0,1.54])for(const y of [.66,1.91]){
+   clearLine(new T.Vector3(0,y,deck.center+dz),new T.Vector3(deck.side*(deck.reach-.43),y,deck.center+dz))
+  }
+ }
  assert(sc.children.some(a=>a.material?.userData.sample>=0&&a.geometry.attributes.uv))
  sc.traverse(o=>assert(!o.userData.stride&&!o.material?.userData?.shadowRig))
  sc.traverse(a=>{if(a.isMesh){a.geometry.computeBoundingSphere();assert(Number.isFinite(a.geometry.boundingSphere.radius))}})
