@@ -113,12 +113,19 @@ function riverSurface(){
   for(const f of [.58,1.32,.53,.89])C.push(tint.r*f,tint.g*f,tint.b*f)
   I.push(b,b+1,b+3,b+3,b+1,b+2)
  }
- facets(P,C,I,true)
- for(let i=0;i<(gl?960:340);i++){
+ // Foam and rippled reflections are flat. Batch two tapered triangles per
+ // glint instead of instancing six-sided boxes, with no extra texture.
+ const count=gl?(budget.tier===0?520:960):340
+ for(let i=0;i<count;i++){
   const z=R()*73-12,x=(R()-.5)*70,shine=Math.abs(x-9+.12*z)<1+R()*3||night&&site.model==='bridge'&&Math.abs(x+10)<2.2
   if(z>11&&Math.abs(x-curve(z))<3.45)continue
-  box(shine?glow:night?0x365179:dusk?0xb19581:0x6caaad,x,-.42,z,.12+R()*1.45,.012,.025+R()*.07,null,true)
+  const w=.06+R()*.725,h=.016+R()*.038,q=P.length/3
+  P.push(x-w,-.411,z,x,-.408,z-h,x+w,-.409,z+h*.31,x,-.412,z+h)
+  tint.set(shine?glow:night?0x446b84:dusk?0xd5bca0:0x81bac2)
+  for(const f of [.52,1.26,.6,.92])C.push(f*tint.r,f*tint.g,f*tint.b)
+  I.push(q,q+1,q+2,q+2,q+3,q)
  }
+ facets(P,C,I,true)
 }
 // A lofted stone walkway or elevated waterside timber boardwalk.
 function hikingPath(){
@@ -283,6 +290,56 @@ function highRises(z,hScale){
   for(let q=-2;q<=2;q++)box(0x475465,x+q+.5,y/2,zz+2.83,.11,y,.08)
  }
 }
+// A striped parasol and a shallow tray at alternating stalls. Keep the
+// walking corridor and the entrances to the two side platforms clear.
+function stallH2(side,x,z,n){
+ const u=x-1.07*side
+ if(n%2===0){
+  const cap=[0xbd502f,0xd4a344,0x31857c,0xd2603c][(n/2+(side>0?1:0))%4]
+  const P=[],I=[],C=[],color=new T.Color()
+  for(let k=0;k<12;k++){
+   const id=P.length/3
+   color.set(k%2?cap:0xf4ddaa)
+   for(const [r,h] of [[.001,3.38],[1.19,2.99],[1.64,2.73],[1.64,2.57]]){
+    for(let m=0;m<=1;m++){
+     const a=pi*(k+m)/6
+     P.push(u+Math.cos(a)*r,h,z+Math.sin(a)*r)
+     const l=h<2.6?.66:1
+     C.push(l*color.r,l*color.g,l*color.b)
+    }
+   }
+   for(let j=id;j<id+6;j+=2)I.push(j,j+2,j+1,j+2,j+3,j+1)
+  }
+  facets(P,C,I).castShadow=true
+  cyl(0x615645,u,1.72,z,.044,3.43,1,6)
+ }
+ for(const f of [-1,1]){
+  const v=z+f*1.03,kind=(n+(f>0?1:0)+(side>0?1:0))%3
+  const rim=[0x168887,0x236387,0xcf6735][kind]
+  box(rim,u,1.11,v,1.09,.18,1.79)
+  box(kind===0?0xd0e7eb:0x8aa7a6,u,1.206,v,.97,.056,1.68)
+  for(const a of [-1,1]){
+   box(rim,u+.52*a,1.21,v,.062,.132,1.81)
+   box(rim,u,1.21,v+.87*a,1.02,.132,.051)
+  }
+  if(kind===0){
+   for(let j=-1;j<=1;j++){
+    ball(0x8aabb7,u,1.295,v+.5*j,.36,.093,.119)
+    box(0x415963,u-.342*side,1.29,v+.5*j,.143,.09,.17,null,false,0,.72)
+    ball(0x28424a,u+.21*side,1.374,v+.5*j,.038,.034,.037)
+   }
+  }else if(kind===1){
+   for(let j=0;j<8;j++)ball(j%3?0x997861:0xbfa98f,u+Math.sin(j*2.5)*.29,1.31,v-.69+.19*j,.146,.12,.161)
+  }else{
+   ball(0xaf6553,u,1.372,v,.28,.212,.38)
+   for(let j=0;j<6;j++){
+    const t=j*pi/3
+    box(0x924737,u+.222*Math.sin(t),1.308,v+.392*Math.cos(t),.105,.124,.47,null,false,0,t)
+   }
+  }
+ }
+}
+
 function marketRow(){
  const china=D.slug==='incheon',fish=D.slug==='busan'
  for(let side of [-1,1])for(let n=0;n<13;n++){
@@ -304,23 +361,13 @@ function marketRow(){
    box(0x564539,x+1.1*side,4.88,z+k,.14,1.84,.073)
   }
   if(sc.userData.decks24.some(b=>b.side===side&&Math.abs(z-b.center)<.1))continue
-  box(0x4f392a,x,1,z,1.82,1.27,4.24)
+  box(0x4f392a,x-.27*side,.61,z,2.48,.82,4.24)
   for(let k=-3;k<=3;k++)box(k%2&&!china?0xe1cfaa:c,x,3.19,z+k*.695,3.39,.139,.69,null,false,0,0,side*.181)
   for(let k of [-1,1]){
    cyl(0x584637,x-side*.95,1.67,z+k*2.17,.038,2.62,1,6)
-   for(let a=0;a<5;a++)box(0xa27551,x-.919*side,.58+a*.2,z+k*1.06,.037,.154,2.04)
-   const pos=x-side*.64
-   for(let edge of [-1,1])box(0xd3a364,pos+edge*.376,1.746,z+k,.04,.13,1.88)
-   box(0xd0a061,pos,1.73,z+k-.93,.78,.14,.043)
-   box(0x916849,pos,1.635,z+k,.77,.16,1.88)
-   for(let a=0;a<5;a++){
-    const shade=fish?pick([0x9facb0,0x5a7279,0xe0d9c7]):pick([0xf5ad45,0xd54c32,0x708645])
-    ball(shade,pos,1.8,z+k+a*.32-.66,fish?.29:.114,.099,.122)
-   }
+   for(let a=0;a<3;a++)box(0xa27551,x-1.532*side,.53+a*.185,z+k*1.06,.034,.146,2.04)
   }
-  const lit=china||night
-  ball(lit?0xf15228:0xf4c980,x-side*1.47,2.61,z,.225,.335,.225,null,true)
-  for(let h of [2.32,2.9])cyl(0x463124,x-side*1.47,h,z,.13,.083,1,8)
+  stallH2(side,x,z,n)
  }
  for(let n=0;n<8;n++){
   const z=n*7+3
@@ -331,7 +378,12 @@ function marketRow(){
    ball(china?0xff4936:0xffce82,j*1.09,y,z,.136,.186,.136,null,true);canopy(j*1.09,y,z,.96,.96,5)
   }
  }
- village(0,0,-6,1.35,true)
+ // The lane opens to the port beyond the last display.
+ for(let k=-4;k<=4;k++){
+  box(0x536669,k*2.12,1.4,-6,2.05,2.9,1.17)
+  box(0x829da1,k*2.12,2,-5.39,1.88,1.27,.04)
+  box(k%2?0x507981:0x395a62,k*2.12,3,-5.9,2.14,.21,2.8)
+ }
 }
 function besidePath(){
  const place=site.model
@@ -433,26 +485,69 @@ function detail8(model){
   box(0x435d68,0,2.77,5.47,9.15,.14,2.27)
   for(let k=-2;k<=2;k++)box(0x8a9fa0,k*2.1,1.38,6.25,.093,2.76,.092)
  }
- if(model==='lighthouse'){
-  cyl(0x403f3c,0,13.9,0,.055,1.47,1,8)
-  ball(0xefd39d,0,14.61,0,.13,.13,.13)
-  for(let j=0;j<16;j++){
-   const a=j*pi/8
-   box(0x635750,Math.cos(a)*1.73,10.014,Math.sin(a)*1.73,.094,.59,.101,null,false,0,-a,.36)
-  }
-  for(let j=0;j<4;j++)box(0x524d41,-5.36+.87*j,1.27,1.51,.58,.86,.083)
+}
+// Shore H2 · gallery and lantern profiles drawn from each walk's field note.
+// All details use the region's own materials, no new network dependencies.
+function headlandH2(){
+ const {sin,cos,PI}=Math
+ const stone=0x53534d,iron=0x394c54
+ const white=0xf4efe2,trim=0x335253,base=2.64
+ const margin=base+8.1,lantern=margin+1.36
+ // Stratified rock, a low turf cap and foam at the waterline.
+ const contour=t=>1+.07*cos(t*5)+.053*sin(t*9)+.043*cos(t*23)
+ const radial=(i,j)=>{
+  const t=i*PI/32,k=j/9,r=contour(t)*(1-.24*k+.022*sin(j*7+2*t))
+  const y=-.82+(base+.82)*k+.12*sin(6*t)*k+.14*sin(t*8+j)*k
+  return [sin(t)*r*6.8,y,cos(t)*r*4.17,j===9?0x68734a:j%3===2?0x88806e:stone,.86+.13*sin(23*t+j)]
  }
- if(model==='lighthouse'){
-  for(let j=0;j<12;j++){
-   const a=j*Math.PI/6
-   box(0x333a42,Math.cos(a)*1.26,11.36,Math.sin(a)*1.26,.065,2,.078)
+ grid3(64,9,radial,false,15).castShadow=true
+ grid3(64,2,(i,j)=>{
+  const [x,y,z]=radial(i,9),r=1-j*.5
+  return [x*r,y*r+base*(1-r),z*r,0x7c8348,.85+.12*sin(i)]
+ },false,1)
+ grid3(64,3,(i,j)=>{
+  const t=PI*i/32,[x,,z]=radial(i,0),r=.94+j*(.066+.034*sin(9*t))
+  return [x*r,-.33-.06*j+.13*sin(15*t),z*r,j===1?0xc1d1c7:0x548286,.65+.24*cos(t*7)]
+ },true)
+ // Revolved plaster shaft and flared collar with cylindrical texture coordinates.
+ const profile=[[-.32,2.39,.52],[.42,2.25,.87],[3.6,1.69,1],[7.52,1.45,1],[7.92,2,.74],[8.1,2.13,.88]]
+ const tower=grid3(32,profile.length-1,(i,j)=>{
+  const [y,r,f]=profile[j],a=i*PI/16
+  return [sin(a)*r,y+base,cos(a)*r,white,f]
+ },false,19)
+ tower.castShadow=true
+ const {uv,position}=tower.geometry.attributes
+ for(let i=0;i<uv.count;i++)uv.setXY(i,i%33/8,.37*position.getY(i))
+ cyl(trim,0,margin+.1,0,2.1,.23,1,24)
+ cyl(trim,0,margin+.56,0,1.83,.76,1,24)
+ cyl(iron,0,margin+.99,0,1.96,.13,1,24)
+ cyl(white,0,margin+1.09,0,1.03,.25,1,16)
+ cyl(night?0xffd78a:0x738a96,0,lantern+.32,0,.87,1.01,1,16,null,night)
+ ball(0x72848a,0,lantern+.85,0,.99,.74,.99)
+ cyl(iron,0,lantern+1.98,0,.032,.98,1,6)
+ for(let i=0;i<24;i++){
+  const a=i*PI/12
+  box(trim,2.01*sin(a),margin+.67,2.01*cos(a),.051,.94,.055)
+  if(i%3===0)box(iron,.89*sin(a),lantern+.34,.89*cos(a),.064,1.04,.073)
+  for(const h of [.52,1.13]){
+   const t=a+PI/24
+   box(trim,1.99*sin(t),margin+h,1.99*cos(t),.54,.056,.062,null,false,0,t)
   }
-  for(let j=2;j<=8;j+=2.6){
-   box(0xeaddc6,0,j-.53,2.25-.075*j,.66,.108,.235)
-   box(0xa79c86,0,j,2.329-.075*j,.03,1,.03)
-  }
+ }
+ for(let i=0;i<12;i++){
+  const a=i*PI/6
+  box(0x8dbbbe,1.85*sin(a),margin+.65,1.85*cos(a),.31,.35,.055,null,false,0,a)
+ }
+ for(let i=0;i<22;i++){
+  const x=-3.7+.56*cos(2.4*i),z=2.1*sin(i*4)
+  ball(i%2?0x435432:0x62703b,x,base+.14+.25*cos(i),z,.83,.61,.82)
+ }
+ for(let j=0;j<16;j++){
+  const t=j*2.4,d=contour(t)
+  ball(j%2?0x626050:0x424544,6.61*d*sin(t),-.42,4.23*d*cos(t),.69+.26*sin(j),.63+.31*cos(j),.71)
  }
 }
+
 // Regional detail 9
 // Gwangalli. Compressed suspension span, with a clear channel between the
 // pylons. Both independently lit decks share the static instance batches.
@@ -462,20 +557,23 @@ function coastBridge9(){
  const P=[],I=[],C=[],tint=new T.Color()
  for(const side of [-1,1]){
   for(let j=0;j<(gl?126:68);j++){
-   const t=(j+.5)/(gl?126:68),z=2.81+t*17
-   const x=side*(10-.33*(z-2.81))+(Math.sin(j*31.76)+Math.sin(j*4.21))*(.63+t*.71)
+   const t=(j+.5)/(gl?126:68),z=-17.8+t*28
+   const x=side*(10-.282*(z+17.8))+(Math.sin(j*31.76)+Math.sin(j*4.21))*(.63+t*.71)
    const w=.231+.48*Math.abs(Math.cos(j*1.78)),d=.064+.162*t
    const off=P.length/3
    P.push(x-w,-.388,z,x+.176,-.391,z-d,x+w,-.387,z+.044,x,-.39,z+d*.79)
-   tint.set(j%4?j%2?0x80bce8:0x5992ce:0xffbd7e).multiplyScalar((1-.7*t)*(.711+.24*Math.cos(j*3.911)))
-   for(const f of [.15,1.6,.23,.71])C.push(tint.r*f,tint.g*f,tint.b*f)
+   tint.set(j%4?j%2?0xffe4b0:0xd38b56:0xffbd7e).multiplyScalar((1-.7*t)*(.711+.24*Math.cos(j*3.911)))
+   for(const f of [.74,1.42,.48,.91])C.push(tint.r*f,tint.g*f,tint.b*f)
    I.push(off,off+1,off+2,off,off+2,off+3)
   }
  }
  facets(P,C,I,true)
 
- skyline(-23,.74)
- const steel=0xbaceda,amber=0xffd091,whiteLight=0xffeed2,blue=0x92ccec
+ // Set the span offshore. Record the start of each batch so that the path
+ // and water stay in place, including any pre-existing steelwork.
+ const starts=new Map(Array.from(batches,([key,b])=>[key,b.arr.length]))
+ skyline(-22,.42)
+ const steel=0xbaceda,amber=0xffd091,whiteLight=0xffeed2,blue=0xb9d5e5
  for(const h of [2.06,3.48]){
   box(0x435369,0,h,0,68,.23,3.36)
   for(const s of [-1,1])box(h>3?whiteLight:blue,0,h+.11,s*1.69,68,.062,.068,null,true)
@@ -515,7 +613,7 @@ function coastBridge9(){
    box(steel,k*s,1.7,0,1.36,.42,3.14)
   }
   for(let j=0;j<(gl?68:26);j++){
-   const dx=Math.sin(j*71)*(.34+j*.017),z=2.7+j*(gl?.4:1.06)
+   const dx=Math.sin(j*71)*(.34+j*.017),z=2.7+j*(gl?.38:1.02)
    box(j%4?0xc69863:0xf6d39e,x+dx,-.395,z,.39+.33*Math.cos(j),.011,.064,null,true)
   }
  }
@@ -539,10 +637,14 @@ function coastBridge9(){
    }
   }
  }
+ for(const [key,{arr}] of batches){
+  for(let i=starts.get(key)??0;i<arr.length;i++)arr[i][0].elements[14]-=20
+ }
 }
 
 function destination(p){
  const model=p.model
+ if(model==='lighthouse')return headlandH2()
  if(model==='bridge'){coastBridge9();return}
  detail8(model)
  if(['rock','cliffs','falls','crater'].includes(model)){
@@ -587,12 +689,6 @@ function destination(p){
   }
   spin.push(blade)
  }else if(model!=='flowers')landmark(p,regionText8[D.slug][0])
- if(model==='lighthouse'){
-  for(let k=0;k<22;k++){let a=k*2*pi/22;cyl(0x414b51,Math.cos(a)*1.91,10.79,Math.sin(a)*1.91,.034,.85,1,6)}
-  cyl(0x414b51,0,11.21,0,2,.084,1,32)
-  cyl(0xffe5ac,0,11.51,0,1.26,.89,1,24,null,true)
-  for(let j=0;j<15;j++)sculptRock(R()*18-9,-1,R()*5-3,1.63,1.57,1.5,0x534d44)
- }
  if(model==='lake'||model==='pavilion'){
   grid3(12,8,(k,n)=>[k*1.5-9,.04-.035*(k-6)**2-.058*(n-4)**2,n*1.85-10,0x687647],false,1)
  }
@@ -767,11 +863,16 @@ function render(t,menu,shoot,x,z,moving){
  const gait=shoot||lensOpen||steady22?0:stepRate
  const drift=(.009*Math.sin(walkPhase)+.0014*Math.sin(3*walkPhase))*gait
  const bendAngle=Math.atan2(curve(z+2)-curve(z-2),4)
- const yaw=viewYaw+(shoot?Math.atan2(wx,z):bendAngle*.78)
+ const reach=site.model==='bridge'?z+20:z
+ const yaw=viewYaw+(shoot?Math.atan2(wx,reach):bendAngle*.78)
  const grade=(heightAt(z-1.6)-heightAt(z+1.6))*.215+(heightAt(z-3.1)-heightAt(z+3.1))*.0503
  const aim=['market','lake','reeds','flowers','pavilion','hanok','field'].includes(site.model)?3:5.25
- const pitch=shoot?Math.atan2(aim-h-eye,Math.hypot(wx,z)):-.055+.62*Math.atan(grade)*Math.cos(viewYaw)
+ const pitch=shoot?Math.atan2(aim-h-eye,Math.hypot(wx,reach)):-.055+.62*Math.atan(grade)*Math.cos(viewYaw)
  cam.fov=(shoot?67:60)+Math.max(0,Math.min(1,(1.2-f)/.73))*10
+ if(site.model==='bridge'&&shoot){
+  // Reserve room around both tower caps in portrait. The eye stays put.
+  cam.fov=Math.min(103,Math.max(cam.fov,360/pi*Math.atan(12.15/(f*(reach-2.33)))))
+ }
  cam.position.set(wx+Math.cos(yaw)*drift,h+eye-(.009*Math.cos(walkPhase*2)+.0018*Math.sin(walkPhase*4))*gait,z-Math.sin(yaw)*drift)
  cam.rotation.set(clamp3(pitch+viewPitch,-1.25,1.32),yaw,0,'YXZ')
  cam.zoom=lensZoom;cam.aspect=f;cam.updateProjectionMatrix();cam.updateMatrixWorld()
